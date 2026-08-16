@@ -1,4 +1,4 @@
-export {};
+// export {};
 
 const mongose = require('mongoose')
 const productSchema = new mongose.Schema({
