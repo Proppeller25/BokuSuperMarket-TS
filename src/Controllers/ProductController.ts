@@ -8,15 +8,44 @@ interface AuthenticatedUser {
 
 interface AuthenticatedRequest extends Request {
   user: AuthenticatedUser;
-  file: {
-    path: string;
-    secure_url: string;
+  files?: Array<{
+    path?: string;
+    secure_url?: string;
+  }>;
+  file?: {
+    path?: string;
+    secure_url?: string;
   };
 }
 
 interface queryParams {
   page: number;
   limit: number;
+}
+
+//this function returns a array of string of uploaded image urls or an array provided by the user.
+const getProductImages = (req: AuthenticatedRequest): string[] => {
+    const uploadedImages = req.files
+        ? req.files
+            .map((file) => file.path || file.secure_url)
+            .filter((url): url is string => Boolean(url))
+        : []
+
+    if (uploadedImages.length) return uploadedImages
+
+    //if the provided image is an array filter out any value that is not a string and reurn the array
+
+    if (Array.isArray(req.body.image)) {
+        return req.body.image.filter((img: unknown): img is string => typeof img === 'string')
+    }
+
+    //if the provided image string is from the request body then enclose in an array and return
+
+    if (typeof req.body.image === 'string') {
+        return [req.body.image]
+    }
+
+    return []
 }
 
 //create a product
@@ -29,7 +58,7 @@ exports.createProduct = async (req: AuthenticatedRequest, res: Response, next: N
         }
 
         const { name, size, description, price, quantity, color } = req.body
-        const image = req.file?.path || req.file?.secure_url || req.body.image || ''
+        const image = getProductImages(req)
 
         const product = new Product({ name, size, description, price: parseInt(price), quantity: parseInt(quantity), color, image })
 
@@ -46,8 +75,8 @@ exports.updateProduct = async (req: AuthenticatedRequest, res: Response, next: N
     try {
         const { id } = req.params //where id is the product id to be updated
         const { name, size, description, price, quantity, color } = req.body
-
-        const product = await Product.findByIdAndUpdate(id, { name, size, description, price: parseInt(price), quantity: parseInt(quantity), color }, { new: true })
+        const image = getProductImages(req)
+        const product = await Product.findByIdAndUpdate(id, { name, size, description, price: parseInt(price), quantity: parseInt(quantity), color, image }, { new: true })
         if (!product) {
             return res.status(404).json({ message: 'Product not found' })
         }   

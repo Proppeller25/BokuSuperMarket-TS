@@ -31,8 +31,8 @@ const productSchema = new mongose.Schema({
         type: String,
     },
     image: {
-        type: String,
-        default: ''
+        type: [String],
+        default: []
     }
     
 },
