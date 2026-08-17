@@ -113,15 +113,16 @@ exports.updateUser = async (req:AuthenticatedRequest, res:Response) => {
     const { id, role } = req.user
     try {
         const { userId } = req.params
-        const { name, email, password, gender, phone } = req.body
+        const { name, email, gender, phone } = req.body
         
         if (id !== userId && role !== 'superadmin') {
             return res.status(401).json({ message: 'insufficient permissions' })
         }
 
-        const salt = await bcrypt.genSalt(12)
-        const hashedPassword = await bcrypt.hash(password, salt)
-        const updatedUser = await User.findByIdAndUpdate(userId, { name, email, password: hashedPassword, gender, phone }, {returnDocument: 'after'})
+        if(req.body.role && role !== 'superadmin')
+            return res.status(403).json({message: 'insufficient permissions'})
+             
+        const updatedUser = await User.findByIdAndUpdate(userId, { name, email, gender, phone }, {returnDocument: 'after'})
 
         if (!updatedUser) {
             return res.status(404).json({ message: 'Invalid credentials' })

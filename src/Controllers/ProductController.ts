@@ -2,8 +2,12 @@ const Product = require('../Models/Products')
 
 import type { NextFunction, Request, Response } from "express";
 
+const sendEmail = require('../middleware/sendMail')
+const generateProductCreationEmail = require('../Templates/productEmailTemplate')
+
 interface AuthenticatedUser {
   role: string
+  name: string
 }
 
 interface AuthenticatedRequest extends Request {
@@ -59,10 +63,25 @@ exports.createProduct = async (req: AuthenticatedRequest, res: Response, next: N
 
         const { name, size, description, price, quantity, color } = req.body
         const image = getProductImages(req)
+        //require image to be compulsory only in production
+        if(process.env.ENVIRONMENT === 'production' && (!image || !image.length))
+            return res.status(400).json({ message: 'Please provide at least one image' })
 
         const product = new Product({ name, size, description, price: parseInt(price), quantity: parseInt(quantity), color, image })
 
         await product.save()
+        
+        // Generate professional HTML email
+        const emailHtml = generateProductCreationEmail({
+            productName: product.name,
+            userName: req.user?.name || 'Unknown User',
+            productPrice: product.price,
+            productImage: product.image?.[0],
+            productDescription: product.description
+        })
+        
+        await sendEmail('emmanuelegbebo@gmail.com', 'New Product Created', emailHtml)
+
         res.status(201).json({ message: 'Product created successfully', product })
     } catch (error) {
         next(error)
@@ -76,6 +95,11 @@ exports.updateProduct = async (req: AuthenticatedRequest, res: Response, next: N
         const { id } = req.params //where id is the product id to be updated
         const { name, size, description, price, quantity, color } = req.body
         const image = getProductImages(req)
+
+        //require image to be compulsory only in development
+        if(process.env.ENVIRONMENT === 'production' && (!image || !image.length))
+            return res.status(400).json({ message: 'Please provide at least one image' })
+
         const product = await Product.findByIdAndUpdate(id, { name, size, description, price: parseInt(price), quantity: parseInt(quantity), color, image }, { new: true })
         if (!product) {
             return res.status(404).json({ message: 'Product not found' })
